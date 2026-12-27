@@ -1,0 +1,20 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db

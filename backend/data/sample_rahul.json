@@ -1,0 +1,97 @@
+{
+  "case_id": "rahul",
+  "citizen": {
+    "name": "Rahul",
+    "goal": "Income Certificate for Scholarship",
+    "target_doc": "scholarship_form",
+    "district": "Bengaluru Urban",
+    "category": "Student"
+  },
+  "documents": {
+    "student_id": {
+      "label": "Student ID",
+      "authority": "Educational Institution"
+    },
+    "birth_certificate": {
+      "label": "Birth Certificate",
+      "authority": "Municipal Corporation"
+    },
+    "electricity_bill": {
+      "label": "Electricity Bill",
+      "authority": "BESCOM"
+    },
+    "school_leaving_certificate": {
+      "label": "School Leaving Certificate",
+      "authority": "School / Board"
+    },
+    "income_certificate": {
+      "label": "Income Certificate",
+      "authority": "Tehsildar / Revenue Dept"
+    },
+    "residence_certificate": {
+      "label": "Residence Certificate",
+      "authority": "District Magistrate Office"
+    },
+    "ration_card": {
+      "label": "Ration Card",
+      "authority": "Food & Civil Supplies"
+    },
+    "scholarship_form": {
+      "label": "Scholarship Form",
+      "authority": "State Scholarship Portal"
+    }
+  },
+  "owned_docs": [
+    "student_id",
+    "birth_certificate",
+    "electricity_bill",
+    "school_leaving_certificate"
+  ],
+  "rules": [
+    {
+      "id": "rule_income_standard",
+      "target": "income_certificate",
+      "type": "standard",
+      "requires": ["residence_certificate"],
+      "source": "Scholarship Circular 2026",
+      "page": 2,
+      "condition": "Requires Residence Certificate"
+    },
+    {
+      "id": "rule_residence_standard",
+      "target": "residence_certificate",
+      "type": "standard",
+      "requires": ["ration_card"],
+      "source": "Revenue Rules 2025",
+      "page": 4,
+      "condition": "Requires Ration Card"
+    },
+    {
+      "id": "rule_ration_standard",
+      "target": "ration_card",
+      "type": "standard",
+      "requires": ["income_certificate"],
+      "source": "PDS Guidelines 2025",
+      "page": 11,
+      "condition": "Requires Income Certificate"
+    },
+    {
+      "id": "rule_residence_exception",
+      "target": "residence_certificate",
+      "type": "exception",
+      "requires": ["electricity_bill", "school_leaving_certificate"],
+      "source": "Fictional Demo Circular",
+      "page": 7,
+      "condition": "OR alternative: requires Electricity Bill AND School Leaving Certificate (Birth Certificate alone does not satisfy)"
+    },
+    {
+      "id": "rule_scholarship_standard",
+      "target": "scholarship_form",
+      "type": "standard",
+      "requires": ["income_certificate", "student_id"],
+      "source": "Portal Form Guide",
+      "page": 1,
+      "condition": "Requires Income Certificate AND Student ID"
+    }
+  ]
+}
