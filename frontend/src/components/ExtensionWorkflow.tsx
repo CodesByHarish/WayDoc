@@ -161,16 +161,6 @@ const ACCENT_STYLES = {
   },
 };
 
-const TECH_STACK = [
-  { label: "Chrome Manifest V3", targetId: "worker" },
-  { label: "Side Panel & Tabs API", targetId: "sidepanel" },
-  { label: "HTML5 · CSS3 · Vanilla JS", targetId: "portal" },
-  { label: "MutationObserver", targetId: "content" },
-  { label: "Node.js Proxy (.env)", targetId: "proxy" },
-  { label: "Groq API (qwen3.8-27b / gpt-oss-20b)", targetId: "proxy" },
-  { label: "chrome.storage.local", targetId: "autofill" },
-] as const;
-
 export function ExtensionWorkflow() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [spotlight, setSpotlight] = useState<{
@@ -323,27 +313,22 @@ export function ExtensionWorkflow() {
         {ACTION_CARDS.map((card, i) => renderCard(card, i + 5, false))}
       </div>
 
-      {/* Subtle Tech Stack Pills */}
-      <div className="mt-6 flex flex-wrap items-center gap-2 text-xs">
-        <span className="mr-1 font-mono text-[10px] uppercase tracking-widest text-zinc-500">
-          Tech Stack
-        </span>
-        {TECH_STACK.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={() => {
-              setActiveId(item.targetId);
-            }}
-            className={`rounded-full border px-3 py-1 font-mono text-[11px] transition-colors ${
-              activeId === item.targetId
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-white/10 bg-zinc-900/60 text-zinc-400 hover:border-white/20 hover:text-zinc-200"
-            }`}
+      <div className="mt-6 flex justify-center">
+        <a
+          href="https://github.com/TEJAS-creator/WayDoc-Govt"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/80 px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-zinc-800 hover:text-white"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="h-4 w-4 fill-current"
           >
-            {item.label}
-          </button>
-        ))}
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+          </svg>
+          <span>Visit GitHub for more reference</span>
+        </a>
       </div>
     </section>
   );
