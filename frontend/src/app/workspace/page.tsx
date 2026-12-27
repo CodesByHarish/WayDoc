@@ -567,7 +567,6 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
   const [extractResult, setExtractResult] = useState<ExtractResponse | null>(
     null
   );
-  const [chromeNotice, setChromeNotice] = useState(false);
 
   const [isDraftingClarification, setIsDraftingClarification] = useState(false);
   const [clarificationData, setClarificationData] = useState<{
@@ -2043,20 +2042,15 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                 )}
 
                 <div className="border-t border-white/10 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setChromeNotice(true)}
+                  <a
+                    href="https://github.com/TEJAS-creator/WayDoc-Govt/releases/latest/download/waydoc-govt.zip"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-100 transition-colors hover:border-emerald-500/40 hover:bg-zinc-800"
                   >
                     <PanelRight className="h-4 w-4 text-emerald-400" />
                     <span>Guide Me (Chrome)</span>
-                  </button>
-                  {chromeNotice && (
-                    <p className="mt-2 text-center text-[11px] text-zinc-400">
-                      Chrome Side-Panel extension handoff will connect here in
-                      the next step.
-                    </p>
-                  )}
+                  </a>
                 </div>
               </div>
             )}
