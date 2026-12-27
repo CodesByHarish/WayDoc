@@ -137,6 +137,19 @@ async def solve_case(payload: SolveRequest):
             if payload.target_doc.strip() and payload.target_doc != "scholarship_form"
             else auto_result["target_doc"]
         )
+        elig = auto_result.get("eligibility")
+        if isinstance(elig, dict) and elig.get("eligible") is False:
+            return {
+                "reachable": False,
+                "target_doc": effective_target,
+                "focus_doc": None,
+                "eligibility": elig,
+                "cycles_detected": [],
+                "steps": [],
+                "blocked_by": [],
+                "auto_rules": auto_result,
+                "graph_data": {"nodes": [], "edges": []},
+            }
         solution = solve_roadmap(
             rules=auto_result["rules"],
             owned_docs=payload.owned_docs,
@@ -337,6 +350,29 @@ async def investigate_ws(websocket: WebSocket):
                     jurisdiction=jurisdiction,
                     age=age,
                 )
+                elig = auto_result.get("eligibility")
+                if isinstance(elig, dict) and elig.get("eligible") is False:
+                    ineligible_target = target_doc or auto_result["target_doc"]
+                    await websocket.send_json(
+                        _ws_event(
+                            "result",
+                            "ineligible",
+                            elig.get("reason") or "Applicant is not eligible.",
+                            source=elig.get("source") or "Eligibility Check",
+                            payload={
+                                "reachable": False,
+                                "target_doc": ineligible_target,
+                                "focus_doc": None,
+                                "eligibility": elig,
+                                "cycles_detected": [],
+                                "steps": [],
+                                "blocked_by": [],
+                                "auto_rules": auto_result,
+                                "graph_data": {"nodes": [], "edges": []},
+                            },
+                        )
+                    )
+                    continue
                 rules = auto_result["rules"]
                 documents_meta = {}
                 if not target_doc:

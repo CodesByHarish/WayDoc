@@ -75,8 +75,16 @@ export interface GraphEdgePayload {
   data: GraphEdgeData;
 }
 
+export interface EligibilityInfo {
+  eligible: boolean;
+  min_age?: number | null;
+  reason: string;
+  source?: string;
+}
+
 export interface AutoRulesPayload {
   target_doc: string;
+  eligibility?: EligibilityInfo;
   rules: ExtractedRule[];
   discovered_docs: { id: string; label: string }[];
   tokens_used: number;
@@ -88,6 +96,7 @@ export interface SolveResult {
   reachable: boolean;
   target_doc: string;
   focus_doc?: string | null;
+  eligibility?: EligibilityInfo;
   cycles_detected: string[][];
   steps: RoadmapStep[];
   blocked_by: string[];

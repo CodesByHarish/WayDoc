@@ -381,15 +381,80 @@ def _collect_discovered_docs(
     return [{"id": d, "label": _to_doc_label(d)} for d in ids if d != target_doc]
 
 
+def _check_deterministic_eligibility(
+    goal_text: str, age: int | None
+) -> dict[str, Any] | None:
+    """Fast deterministic age-eligibility check for well-known Indian statutory thresholds."""
+    if age is None:
+        return None
+    g = goal_text.lower()
+
+    if ("learner" in g or "ll" in g.split()) and "license" in g or "learner's license" in g or "learners license" in g:
+        if age < 16:
+            return {
+                "eligible": False,
+                "min_age": 16,
+                "reason": f"At age {age}, you are not eligible for a Learner's License. Minimum age in India is 16 years (gearless up to 50cc with guardian consent) or 18 years (standard).",
+                "source": "Motor Vehicles Act, 1988 · Section 4",
+            }
+    elif ("driving" in g or "driver" in g) and ("license" in g or "licence" in g):
+        if age < 18:
+            return {
+                "eligible": False,
+                "min_age": 18,
+                "reason": f"At age {age}, you are not eligible for a permanent Driving License. Minimum legal age in India is 18 years.",
+                "source": "Motor Vehicles Act, 1988 · Section 4",
+            }
+    elif "voter" in g or "epic" in g or "election" in g:
+        if age < 18:
+            return {
+                "eligible": False,
+                "min_age": 18,
+                "reason": f"At age {age}, you are not eligible for a Voter ID (EPIC). Minimum age is 18 years.",
+                "source": "Representation of the People Act, 1950 · Section 19",
+            }
+    elif "marriage" in g:
+        if age < 18:
+            return {
+                "eligible": False,
+                "min_age": 18,
+                "reason": f"At age {age}, you are not eligible for Marriage Registration. Minimum legal age is 18 years (female) / 21 years (male).",
+                "source": "Prohibition of Child Marriage Act, 2006",
+            }
+    elif "senior citizen" in g:
+        if age < 60:
+            return {
+                "eligible": False,
+                "min_age": 60,
+                "reason": f"At age {age}, you are not eligible for a Senior Citizen Certificate. Minimum age is 60 years.",
+                "source": "Maintenance and Welfare of Parents and Senior Citizens Act, 2007",
+            }
+    return None
+
+
 async def auto_generate_rules(
     goal_text: str, jurisdiction: str = "India", age: int | None = None
 ) -> dict[str, Any]:
     """
-    Generate realistic government document dependency rules for a citizen goal,
-    jurisdiction, and optional applicant age using Groq Cloud, with SHA-256 caching.
+    Check applicant eligibility first, then generate government document dependency rules
+    for a citizen goal, jurisdiction, and optional applicant age using Groq Cloud.
     """
     cleaned_goal = goal_text.strip() or "Government Certificate"
     cleaned_jurisdiction = jurisdiction.strip() or "India"
+
+    det_ineligible = _check_deterministic_eligibility(cleaned_goal, age)
+    if det_ineligible:
+        return {
+            "target_doc": _normalize_slug(cleaned_goal) or "target_certificate",
+            "eligibility": det_ineligible,
+            "rules": [],
+            "discovered_docs": [],
+            "tokens_used": 0,
+            "model": DEFAULT_GROQ_MODEL,
+            "cached": False,
+            "fallback": False,
+        }
+
     age_key = str(age) if age is not None else "unspecified"
     cache_id = hashlib.sha256(
         f"{cleaned_goal.lower()}|{cleaned_jurisdiction.lower()}|{age_key}".encode(
@@ -449,6 +514,12 @@ Given a citizen's goal and jurisdiction, generate the realistic government docum
 Return ONLY valid JSON matching this exact schema:
 {
   "target_doc": "snake_case_target_doc",
+  "eligibility": {
+    "eligible": true,
+    "min_age": null,
+    "reason": "",
+    "source": ""
+  },
   "rules": [
     {
       "document": "snake_case_doc_id",
@@ -470,6 +541,7 @@ Return ONLY valid JSON matching this exact schema:
 }
 
 Guidelines:
+- STEP 1 — CHECK ELIGIBILITY FIRST: Check whether the Applicant Age is legally eligible for the Citizen Goal in the given Jurisdiction. If the applicant is NOT eligible (e.g., age below statutory minimum or above maximum), set "eligibility.eligible": false, fill "min_age", "reason", and "source", and return "rules": [] (empty array). Do NOT generate document requirements for an ineligible applicant.
 - CRITICAL: "target_doc" MUST EXACTLY match the "document" slug of at least one rule in "rules" (the root goal rule whose "requires_all" contains the direct prerequisites for "target_doc").
 - STRICTLY REQUIRED ONLY: Include ONLY documents strictly mandatory for the given Applicant Age and Jurisdiction. Omit optional, situational, or age-gated documents that do not apply to the applicant's age.
   - For example, in India for a Learner's License or Driving License: Medical Certificate (Form 1A) and Vision Test Certificate are ONLY required if age >= 40 (or for commercial/transport licenses). If age < 40 (e.g., 18–39), do NOT include medical_certificate or vision_test_certificate. If age < 18, include parental consent.
@@ -530,6 +602,32 @@ Guidelines:
         target_doc = _normalize_slug(
             str(parsed.get("target_doc") or fallback_target)
         ) or fallback_target
+
+        raw_elig = parsed.get("eligibility")
+        eligibility = (
+            {
+                "eligible": bool(raw_elig.get("eligible", True)),
+                "min_age": raw_elig.get("min_age"),
+                "reason": str(raw_elig.get("reason", "")).strip(),
+                "source": str(raw_elig.get("source", "")).strip(),
+            }
+            if isinstance(raw_elig, dict)
+            else {"eligible": True, "min_age": None, "reason": "", "source": ""}
+        )
+
+        if not eligibility["eligible"]:
+            ineligible_result = {
+                "target_doc": target_doc,
+                "eligibility": eligibility,
+                "rules": [],
+                "discovered_docs": [],
+                "tokens_used": tokens_used,
+                "model": model,
+                "cached": False,
+                "fallback": False,
+            }
+            _AUTO_RULES_CACHE[cache_id] = ineligible_result
+            return ineligible_result
 
         raw_rules = parsed.get("rules", [])
         normalized_rules: list[dict[str, Any]] = []
@@ -597,6 +695,7 @@ Guidelines:
 
         result = {
             "target_doc": target_doc,
+            "eligibility": eligibility,
             "rules": normalized_rules,
             "discovered_docs": _collect_discovered_docs(
                 normalized_rules, target_doc

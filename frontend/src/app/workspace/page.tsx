@@ -331,6 +331,7 @@ function WorkspaceDependencyGraph({
   onDrillDown,
   onBackToMain,
   onToggleOwned,
+  onOpenSidebar,
   emptyMessage,
 }: {
   solution: SolveResult | null;
@@ -343,6 +344,7 @@ function WorkspaceDependencyGraph({
   onDrillDown: (nodeId: string) => void;
   onBackToMain: () => void;
   onToggleOwned: (nodeId: string) => void;
+  onOpenSidebar: () => void;
   emptyMessage: string;
 }) {
   const exceptionTargets = useMemo(() => {
@@ -459,7 +461,12 @@ function WorkspaceDependencyGraph({
             <span>Running live dependency &amp; cycle analysis...</span>
           </div>
         ) : solution ? (
-          solution.reachable ? (
+          solution.eligibility?.eligible === false ? (
+            <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
+              <AlertOctagon className="h-4 w-4 text-rose-400" />
+              <span>NOT ELIGIBLE — Minimum Age Requirement Not Met</span>
+            </div>
+          ) : solution.reachable ? (
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
               <span>
@@ -502,7 +509,36 @@ function WorkspaceDependencyGraph({
       </div>
 
       <div className="relative flex-1 bg-[#09090B]/60">
-        {solution ? (
+        {solution?.eligibility?.eligible === false ? (
+          <div className="flex h-full items-center justify-center p-6">
+            <div className="glass-panel max-w-md rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center shadow-[0_0_32px_rgba(244,63,94,0.14)]">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/15 text-rose-400">
+                <AlertOctagon className="h-5 w-5" />
+              </div>
+              <span className="rounded-full border border-rose-500/35 bg-rose-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                Not Eligible
+              </span>
+              <h3 className="mt-3 text-base font-semibold text-white">
+                You are not eligible for {toDocLabel(solution.target_doc)}
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-200">
+                {solution.eligibility.reason}
+              </p>
+              {solution.eligibility.source && (
+                <p className="mt-3 font-mono text-[11px] text-zinc-400">
+                  Reference: {solution.eligibility.source}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={onOpenSidebar}
+                className="mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+              >
+                <span>Edit Age or Goal</span>
+              </button>
+            </div>
+          </div>
+        ) : solution ? (
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -1681,6 +1717,10 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             onDrillDown={handleDrillDown}
             onBackToMain={handleBackToMain}
             onToggleOwned={handleToggleDoc}
+            onOpenSidebar={() => {
+              setIsSidebarCollapsed(false);
+              setMobilePanel("wallet");
+            }}
             emptyMessage={
               isRahulMode
                 ? 'Click "Run Investigation" to map certificate dependencies and detect loops.'
@@ -1938,12 +1978,18 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                   {solution && (
                     <span
                       className={`font-mono text-[11px] ${
-                        solution.reachable
-                          ? "text-emerald-400"
-                          : "text-rose-400"
+                        solution.eligibility?.eligible === false
+                          ? "text-rose-400"
+                          : solution.reachable
+                            ? "text-emerald-400"
+                            : "text-rose-400"
                       }`}
                     >
-                      {solution.reachable ? "READY" : "BLOCKED"}
+                      {solution.eligibility?.eligible === false
+                        ? "NOT ELIGIBLE"
+                        : solution.reachable
+                          ? "READY"
+                          : "BLOCKED"}
                     </span>
                   )}
                 </div>
@@ -1979,7 +2025,22 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                   </button>
                 </div>
 
-                {solution && !solution.reachable ? (
+                {solution?.eligibility?.eligible === false ? (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
+                      <AlertOctagon className="h-4 w-4 text-rose-400" />
+                      <span>Not Eligible</span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-200">
+                      {solution.eligibility.reason}
+                    </p>
+                    {solution.eligibility.source && (
+                      <p className="mt-2 font-mono text-[10px] text-zinc-400">
+                        Reference: {solution.eligibility.source}
+                      </p>
+                    )}
+                  </div>
+                ) : solution && !solution.reachable ? (
                   <div className="rounded-xl border border-amber-500/35 bg-gradient-to-br from-rose-500/10 via-zinc-950/80 to-amber-500/10 p-4">
                     <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
                       <AlertOctagon className="h-4 w-4 text-rose-400" />
