@@ -61,13 +61,23 @@ import type {
 } from "@/types/workspace";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
+const isLocalBrowser =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+  process.env.NEXT_PUBLIC_API_URL ||
+  (isLocalBrowser || typeof window === "undefined" ? "http://127.0.0.1:8000" : "")
 ).replace(/\/+$/, "");
 
 const WS_URL =
   process.env.NEXT_PUBLIC_WS_URL ||
-  `${API_BASE.replace(/^http/, "ws")}/ws/investigate`;
+  (API_BASE
+    ? `${API_BASE.replace(/^http/, "ws")}/ws/investigate`
+    : typeof window !== "undefined"
+      ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws/investigate`
+      : "ws://127.0.0.1:8000/ws/investigate");
 
 interface WalletDoc {
   id: string;
