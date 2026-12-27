@@ -132,6 +132,12 @@ function toDocLabel(id: string): string {
     .join(" ");
 }
 
+function formatReadableText(text: string): string {
+  return text.replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, (match) =>
+    toDocLabel(match)
+  );
+}
+
 function toDocId(input: string): string {
   return input
     .trim()
@@ -259,13 +265,13 @@ const WorkspaceDocumentNode = memo(function WorkspaceDocumentNode({
               e.stopPropagation();
               data.onToggleOwned?.(id);
             }}
-            className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
+            className={`relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ease-out ${
               isOwned ? "bg-emerald-500" : "bg-zinc-700 hover:bg-zinc-600"
             }`}
           >
             <span
-              className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform ${
-                isOwned ? "left-[14px]" : "left-0.5"
+              className={`absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform duration-200 ease-out ${
+                isOwned ? "translate-x-3" : "translate-x-0"
               }`}
             />
           </button>
@@ -554,9 +560,6 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
 
   const [isRunning, setIsRunning] = useState(false);
   const [wsError, setWsError] = useState<string | null>(null);
-  const [httpFallbackNotice, setHttpFallbackNotice] = useState<string | null>(
-    null
-  );
   const [solution, setSolution] = useState<SolveResult | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
@@ -592,8 +595,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
       currentJurisdiction: string,
       currentTarget: string,
       currentFocus: string | null,
-      rulesToUse: ExtractedRule[],
-      reason: string
+      rulesToUse: ExtractedRule[]
     ) => {
       try {
         const res = await fetch(`${API_BASE}/api/solve`, {
@@ -625,14 +627,11 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
           shouldCollapseOnResultRef.current = false;
           setIsSidebarCollapsed(true);
         }
-        setHttpFallbackNotice(
-          `Live WebSocket streaming unavailable (${reason}). Loaded graph & roadmap via HTTP fallback.`
-        );
         setWsError(null);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Network error";
         setWsError(
-          `WebSocket (${reason}) and HTTP fallback (${msg}) failed. Ensure FastAPI is running on 127.0.0.1:8000.`
+          `Request failed (${msg}). Please ensure the backend service is running.`
         );
       } finally {
         setIsRunning(false);
@@ -652,7 +651,20 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
     ) => {
       setIsRunning(true);
       setWsError(null);
-      setHttpFallbackNotice(null);
+
+      // On deployed Vercel / non-local origins or when custom rules are already loaded,
+      // solve directly via HTTP for instant, lag-free updates without WS retry delays.
+      if (!isLocalBrowser || rulesToUse.length > 0) {
+        void solveViaHttpFallback(
+          docsToSolve,
+          currentGoal,
+          currentJurisdiction,
+          currentTarget,
+          nextFocusDoc,
+          rulesToUse
+        );
+        return;
+      }
 
       const payload: Record<string, unknown> = {
         owned_docs: docsToSolve,
@@ -716,15 +728,11 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
           // Error details handled in onclose
         };
 
-        ws.onclose = (closeEvent) => {
+        ws.onclose = () => {
           if (wsRef.current === ws) {
             wsRef.current = null;
           }
           if (didReceiveResult) return;
-
-          const reasonText = closeEvent.reason
-            ? `code ${closeEvent.code}: ${closeEvent.reason}`
-            : `code ${closeEvent.code || 1006}${!didOpen ? " (connection refused)" : ""}`;
 
           if (retryCount < 1) {
             setTimeout(() => {
@@ -739,8 +747,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             currentJurisdiction,
             currentTarget,
             nextFocusDoc,
-            rulesToUse,
-            reasonText
+            rulesToUse
           );
         };
       };
@@ -1736,25 +1743,21 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                             <Sparkles className="h-3.5 w-3.5" />
                             <span>
                               Winning Rule (
-                              {selectedNodeEvidence.step.winning_rule.type.toUpperCase()}
+                              {toDocLabel(
+                                selectedNodeEvidence.step.winning_rule.type
+                              )}
                               )
                             </span>
                           </div>
-                          {selectedNodeEvidence.step.winning_rule.status ===
-                          "ai_inferred" ? (
-                            <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-                              AI Inferred
-                            </span>
-                          ) : (
-                            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                              Verified
-                            </span>
-                          )}
                         </div>
-                        <p className="mt-2 text-xs text-zinc-200">
-                          {selectedNodeEvidence.step.winning_rule.condition}
-                        </p>
-                        <div className="mt-3 space-y-1 border-t border-white/10 pt-2.5 font-mono text-[11px] text-zinc-400">
+                        {selectedNodeEvidence.step.winning_rule.condition && (
+                          <p className="mt-2 text-xs text-zinc-200">
+                            {formatReadableText(
+                              selectedNodeEvidence.step.winning_rule.condition
+                            )}
+                          </p>
+                        )}
+                        <div className="mt-3 space-y-1 border-t border-white/10 pt-2.5 text-[11px] text-zinc-400">
                           <p>
                             Source:{" "}
                             <span className="text-zinc-200">
@@ -1770,7 +1773,9 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                           <p>
                             Requires (AND):{" "}
                             <span className="text-zinc-200">
-                              {selectedNodeEvidence.step.requires.join(", ")}
+                              {selectedNodeEvidence.step.requires
+                                .map(toDocLabel)
+                                .join(", ")}
                             </span>
                           </p>
                         </div>
@@ -1793,38 +1798,23 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                             key={edge.id}
                             className="rounded-xl border border-white/10 bg-zinc-950/60 p-3 text-xs"
                           >
-                            <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className={
-                                    edge.data.rule_type === "exception"
-                                      ? "text-amber-300"
-                                      : "text-zinc-400"
-                                  }
-                                >
-                                  {edge.data.rule_type.toUpperCase()}
-                                </span>
-                                {edge.data.status === "ai_inferred" && (
-                                  <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-300">
-                                    AI Inferred
-                                  </span>
-                                )}
-                              </div>
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span
+                                className={
+                                  edge.data.rule_type === "exception"
+                                    ? "font-medium text-amber-300"
+                                    : "font-medium text-zinc-400"
+                                }
+                              >
+                                {toDocLabel(edge.data.rule_type)}
+                              </span>
                               <span className="text-zinc-500">
                                 {edge.data.source}, p. {edge.data.page}
                               </span>
                             </div>
-                            <p className="mt-1 text-zinc-300">
-                              Requires:{" "}
-                              <span className="font-mono text-zinc-100">
-                                {edge.source}
-                              </span>
+                            <p className="mt-1.5 font-medium text-zinc-200">
+                              Requires {toDocLabel(edge.source)}
                             </p>
-                            {edge.data.condition && (
-                              <p className="mt-1 text-[11px] text-zinc-400">
-                                {edge.data.condition}
-                              </p>
-                            )}
                           </div>
                         ))}
                       </div>
@@ -1910,12 +1900,6 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
 
             {inspectorTab === "roadmap" && (
               <div className="space-y-4">
-                {httpFallbackNotice && (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    <span>{httpFallbackNotice}</span>
-                  </div>
-                )}
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                     Application Sequence
@@ -1978,9 +1962,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                         </span>
                         <p className="mt-0.5 font-medium text-rose-200">
                           {solution.blocked_by.length > 0
-                            ? solution.blocked_by
-                                .map((d) => d.replace(/_/g, " "))
-                                .join(", ")
+                            ? solution.blocked_by.map(toDocLabel).join(", ")
                             : "Required supporting proof"}
                         </p>
                       </div>
@@ -1990,9 +1972,10 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                           <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
                             Conflicting Cycle
                           </span>
-                          <p className="mt-0.5 font-mono text-[11px] text-amber-200/90">
+                          <p className="mt-0.5 text-xs font-medium text-amber-200/90">
                             {solution.cycles_detected[0]
                               .concat(solution.cycles_detected[0][0])
+                              .map(toDocLabel)
                               .join(" → ")}
                           </p>
                         </div>
