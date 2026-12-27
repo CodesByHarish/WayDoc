@@ -2,6 +2,8 @@
 
 **Your way through govt documents.**
 
+[![Visit Website](https://img.shields.io/badge/Visit_Website-waydoc.vercel.app-10B981?style=for-the-badge)](https://waydoc.vercel.app/)
+
 WayDoc Govt maps conflicting government certificate requirements into a dependency graph, uncovers published legal exceptions and circulars, and helps citizens navigate live government portals step-by-step.
 
 ---
