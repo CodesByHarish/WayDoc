@@ -281,12 +281,6 @@ const WorkspaceDocumentNode = memo(function WorkspaceDocumentNode({
         </p>
       )}
 
-      {data.citation && (
-        <p className="mt-2 truncate border-t border-white/10 pt-1.5 font-mono text-[10px] text-zinc-400">
-          {data.citation}
-        </p>
-      )}
-
       {isMissingWithSubGraph && (
         <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-white/10 pt-2">
           <button
@@ -387,22 +381,12 @@ function WorkspaceDependencyGraph({
         id: e.id,
         source: e.source,
         target: e.target,
-        label: e.label,
         animated: isWinning || isCycle,
         type: "smoothstep",
         style: {
           stroke,
           strokeWidth: isWinning ? 2.4 : isCycle ? 2 : 1.4,
           strokeDasharray: isCycle ? "6 4" : undefined,
-        },
-        labelStyle: {
-          fill: isWinning ? "#A7F3D0" : isCycle ? "#FDA4AF" : "#A1A1AA",
-          fontSize: 10,
-          fontFamily: "var(--font-mono), monospace",
-        },
-        labelBgStyle: {
-          fill: "#09090B",
-          fillOpacity: 0.85,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
