@@ -56,3 +56,15 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) to view the dashboard, or go directly to `/workspace` to start a new investigation.
+
+---
+
+## Deploying to Vercel
+
+1. Import `CodesByHarish/WayDoc` in [Vercel](https://vercel.com/new).
+2. Set **Root Directory** to `frontend` (Framework Preset: **Next.js**).
+3. Add Environment Variables in Vercel (pointing to your hosted FastAPI backend):
+   - `NEXT_PUBLIC_API_URL` = `https://your-backend-host.com`
+   - `NEXT_PUBLIC_WS_URL` = `wss://your-backend-host.com/ws/investigate`
+4. Deploy. The FastAPI backend already allows `https://*.vercel.app` via `CORSMiddleware` (and any custom domains via `ALLOWED_ORIGINS`).
+

@@ -61,8 +61,13 @@ import type {
 } from "@/types/workspace";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-const API_BASE = "http://127.0.0.1:8000";
-const WS_URL = "ws://127.0.0.1:8000/ws/investigate";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
+const WS_URL =
+  process.env.NEXT_PUBLIC_WS_URL ||
+  `${API_BASE.replace(/^http/, "ws")}/ws/investigate`;
 
 interface WalletDoc {
   id: string;
