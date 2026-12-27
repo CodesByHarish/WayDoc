@@ -538,6 +538,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
   const [jurisdiction, setJurisdiction] = useState(
     isRahulMode ? "Bengaluru Urban, Karnataka" : ""
   );
+  const [age, setAge] = useState(isRahulMode ? "20" : "");
   const [targetDoc, setTargetDoc] = useState(
     isRahulMode ? "scholarship_form" : ""
   );
@@ -594,7 +595,8 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
       currentJurisdiction: string,
       currentTarget: string,
       currentFocus: string | null,
-      rulesToUse: ExtractedRule[]
+      rulesToUse: ExtractedRule[],
+      currentAge?: number
     ) => {
       try {
         const res = await fetch(`${API_BASE}/api/solve`, {
@@ -608,6 +610,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             is_custom: !isRahulMode,
             goal_text: currentGoal,
             jurisdiction: currentJurisdiction || "India",
+            age: currentAge,
           }),
         });
         if (!res.ok) {
@@ -646,7 +649,8 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
       currentJurisdiction: string,
       currentTarget: string,
       rulesToUse: ExtractedRule[],
-      nextFocusDoc: string | null = null
+      nextFocusDoc: string | null = null,
+      currentAge?: number
     ) => {
       setIsRunning(true);
       setWsError(null);
@@ -660,7 +664,8 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
           currentJurisdiction,
           currentTarget,
           nextFocusDoc,
-          rulesToUse
+          rulesToUse,
+          currentAge
         );
         return;
       }
@@ -671,6 +676,7 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
         focus_doc: nextFocusDoc,
         goal_text: currentGoal,
         jurisdiction: currentJurisdiction || "India",
+        age: currentAge,
         is_custom: !isRahulMode,
       };
       if (rulesToUse.length > 0) {
@@ -746,7 +752,8 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             currentJurisdiction,
             currentTarget,
             nextFocusDoc,
-            rulesToUse
+            rulesToUse,
+            currentAge
           );
         };
       };
@@ -1300,18 +1307,39 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             />
 
             {!isRahulMode && (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                    Jurisdiction
-                  </label>
-                  <input
-                    type="text"
-                    value={jurisdiction}
-                    onChange={(e) => setJurisdiction(e.target.value)}
-                    placeholder="e.g., Bengaluru Urban, Karnataka"
-                    className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/50 focus:outline-none"
-                  />
+              <div className="space-y-2">
+                <div className="grid grid-cols-[1fr_76px] gap-2">
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                      Jurisdiction
+                    </label>
+                    <input
+                      type="text"
+                      value={jurisdiction}
+                      onChange={(e) => setJurisdiction(e.target.value)}
+                      placeholder="e.g., Bengaluru Urban"
+                      className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/50 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                      Age
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={age}
+                      onChange={(e) => {
+                        setAge(e.target.value);
+                        if (!hasManualPolicyRef.current) {
+                          setTargetDoc("");
+                        }
+                      }}
+                      placeholder="24"
+                      className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500/50 focus:outline-none"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
@@ -1571,12 +1599,14 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
             disabled={isRunning || !canRunInvestigation}
             onClick={() => {
               const trimmedGoal = goalText.trim();
+              const parsedAge = age.trim() ? Number(age.trim()) : undefined;
+              const researchKey = `${trimmedGoal}|${age.trim()}`;
               shouldCollapseOnResultRef.current = true;
 
               if (
                 !isRahulMode &&
                 !hasManualPolicyRef.current &&
-                trimmedGoal !== lastResearchedGoalRef.current
+                researchKey !== lastResearchedGoalRef.current
               ) {
                 setCustomRules([]);
                 setTargetDoc("");
@@ -1585,19 +1615,20 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                 setFocusDoc(null);
                 setSelectedNodeId(null);
                 setSolution(null);
-                lastResearchedGoalRef.current = trimmedGoal;
+                lastResearchedGoalRef.current = researchKey;
                 runInvestigation(
                   [],
                   goalText,
                   jurisdiction,
                   "",
                   [],
-                  null
+                  null,
+                  parsedAge
                 );
                 return;
               }
 
-              lastResearchedGoalRef.current = trimmedGoal;
+              lastResearchedGoalRef.current = researchKey;
               setFocusDoc(null);
               runInvestigation(
                 ownedDocs,
@@ -1605,7 +1636,8 @@ function WorkspaceContent({ isRahulMode }: { isRahulMode: boolean }) {
                 jurisdiction,
                 targetDoc,
                 customRules,
-                null
+                null,
+                parsedAge
               );
             }}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-zinc-950 shadow-sm transition-all hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-50"

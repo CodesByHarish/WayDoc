@@ -382,16 +382,19 @@ def _collect_discovered_docs(
 
 
 async def auto_generate_rules(
-    goal_text: str, jurisdiction: str = "India"
+    goal_text: str, jurisdiction: str = "India", age: int | None = None
 ) -> dict[str, Any]:
     """
-    Generate realistic government document dependency rules for a citizen goal
-    and jurisdiction using Groq Cloud, with SHA-256 caching and graceful fallback.
+    Generate realistic government document dependency rules for a citizen goal,
+    jurisdiction, and optional applicant age using Groq Cloud, with SHA-256 caching.
     """
     cleaned_goal = goal_text.strip() or "Government Certificate"
     cleaned_jurisdiction = jurisdiction.strip() or "India"
+    age_key = str(age) if age is not None else "unspecified"
     cache_id = hashlib.sha256(
-        f"{cleaned_goal.lower()}|{cleaned_jurisdiction.lower()}".encode("utf-8")
+        f"{cleaned_goal.lower()}|{cleaned_jurisdiction.lower()}|{age_key}".encode(
+            "utf-8"
+        )
     ).hexdigest()
 
     if cache_id in _AUTO_RULES_CACHE:
@@ -468,7 +471,10 @@ Return ONLY valid JSON matching this exact schema:
 
 Guidelines:
 - CRITICAL: "target_doc" MUST EXACTLY match the "document" slug of at least one rule in "rules" (the root goal rule whose "requires_all" contains the direct prerequisites for "target_doc").
-- Include ALL actual direct prerequisites required for target_doc in the given jurisdiction (no artificial cap — whether 2, 5, or 8 documents).
+- STRICTLY REQUIRED ONLY: Include ONLY documents strictly mandatory for the given Applicant Age and Jurisdiction. Omit optional, situational, or age-gated documents that do not apply to the applicant's age.
+  - For example, in India for a Learner's License or Driving License: Medical Certificate (Form 1A) and Vision Test Certificate are ONLY required if age >= 40 (or for commercial/transport licenses). If age < 40 (e.g., 18–39), do NOT include medical_certificate or vision_test_certificate. If age < 18, include parental consent.
+  - For Passport: if age >= 18, do NOT include minor parental consent/birth-affidavit forms unless strictly required.
+- Include ALL actual direct prerequisites required for target_doc (no artificial cap — whether 2, 5, or 8 documents).
 - For each prerequisite that is NOT a simple leaf document, also include its sub-rules (how to obtain it, including any real circular dependency or published exception) in the same "rules" list.
 - Keep basic leaf documents (like "aadhaar_card", "pan_card", "electricity_bill", "birth_certificate") without unnecessary sub-trees unless genuinely needed.
 - Use concise lowercase snake_case IDs for all documents.
@@ -476,9 +482,15 @@ Guidelines:
 - For "action_info", ONLY use real official .gov.in / .nic.in URLs (e.g., https://sevasindhu.karnataka.gov.in, http://www.nadakacheri.karnataka.gov.in, https://www.passportindia.gov.in/psp, https://parivahan.gov.in/). Never invent fake domains. For offline documents (e.g., affidavit, passport photograph), set "portal_name": "Offline / Local Notary" and "portal_url": "".
 - Set "status" to "ai_inferred" on every generated rule."""
 
+    age_line = (
+        f"Applicant Age: {age} years old\n"
+        if age is not None
+        else "Applicant Age: Standard Adult (assume 18–39 unless goal specifies otherwise)\n"
+    )
     user_prompt = (
         f"Citizen Goal: {cleaned_goal}\n"
         f"Jurisdiction: {cleaned_jurisdiction}\n"
+        f"{age_line}"
     )
 
     payload: dict[str, Any] = {

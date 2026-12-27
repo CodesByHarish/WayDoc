@@ -57,11 +57,13 @@ class SolveRequest(BaseModel):
     is_custom: bool = False
     goal_text: str = ""
     jurisdiction: str = "India"
+    age: int | None = None
 
 
 class AutoRulesRequest(BaseModel):
     goal_text: str
     jurisdiction: str = "India"
+    age: int | None = None
 
 
 class ExtractTextRequest(BaseModel):
@@ -103,10 +105,11 @@ async def get_sample_rahul():
 
 @app.post("/api/auto-rules")
 async def auto_rules_endpoint(payload: AutoRulesRequest):
-    """Automatically infer government document dependency rules from a goal and jurisdiction."""
+    """Automatically infer government document dependency rules from a goal, jurisdiction, and age."""
     return await auto_generate_rules(
         goal_text=payload.goal_text,
         jurisdiction=payload.jurisdiction,
+        age=payload.age,
     )
 
 
@@ -127,6 +130,7 @@ async def solve_case(payload: SolveRequest):
         auto_result = await auto_generate_rules(
             goal_text=payload.goal_text,
             jurisdiction=payload.jurisdiction,
+            age=payload.age,
         )
         effective_target = (
             payload.target_doc.strip()
@@ -287,6 +291,8 @@ async def investigate_ws(websocket: WebSocket):
                 data.get("goal_text") or "Income Certificate for Scholarship"
             )
             jurisdiction = str(data.get("jurisdiction") or "Bengaluru Urban, Karnataka")
+            raw_age = data.get("age")
+            age = int(raw_age) if isinstance(raw_age, (int, float)) or (isinstance(raw_age, str) and raw_age.strip().isdigit()) else None
             is_custom_mode = bool(data.get("is_custom"))
 
             provided_rules = data.get("custom_rules") or data.get("rules")
@@ -329,6 +335,7 @@ async def investigate_ws(websocket: WebSocket):
                 auto_result = await auto_generate_rules(
                     goal_text=goal_text,
                     jurisdiction=jurisdiction,
+                    age=age,
                 )
                 rules = auto_result["rules"]
                 documents_meta = {}
